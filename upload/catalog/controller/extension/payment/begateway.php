@@ -2,6 +2,18 @@
 class ControllerExtensionPaymentBeGateway extends Controller {
   const API_VERSION = 2;
 
+  // Reject webhooks that fail HTTP Basic auth (recommended for production).
+  // Kept false by default so an integrator can first confirm, via the log, that
+  // the credentials actually reach PHP through their web server (under
+  // FastCGI/alt-php the Authorization header may be stripped) before switching
+  // to fail-closed rejection.
+  const WEBHOOK_AUTH_ENFORCE = false;
+
+  // Write the full webhook body to the log. Off by default: the body carries
+  // cardholder PII — holder name, BIN/last4, bank, IP, e-mail, phone and 3-D
+  // Secure data. Enable only for short-term debugging.
+  const WEBHOOK_LOG_BODY = false;
+
   public function index() {
     $this->language->load('extension/payment/begateway');
     $this->load->model('checkout/order');
@@ -176,6 +188,33 @@ class ControllerExtensionPaymentBeGateway extends Controller {
 
   public function callback1() {
 
+    // Verify the webhook authenticity: bePaid signs notifications with HTTP
+    // Basic auth using Shop ID : Secret Key (the same credentials as the API).
+    // Without this check any POST could mark an order as paid. Fail-closed: when
+    // enforcement is on, a request with missing/mismatched credentials is
+    // rejected and the order is left untouched.
+    $shop_id = (string)$this->config->get('payment_begateway_companyid');
+    $secret_key = (string)$this->config->get('payment_begateway_encyptionkey');
+
+    if (!$this->verifyWebhookBasicAuth($shop_id, $secret_key)) {
+      if (self::WEBHOOK_AUTH_ENFORCE) {
+        $this->log->write('BeGateway webhook REJECTED: HTTP Basic auth failed');
+        $this->response->addHeader('HTTP/1.1 401 Unauthorized');
+        // setOutput is required: response->output() only sends headers when the
+        // output is non-empty, otherwise the 401 is lost and bePaid treats the
+        // webhook as accepted.
+        $this->response->setOutput('Unauthorized');
+        return;
+      }
+
+      // Log-only mode: record the failure but keep processing as before, so an
+      // integrator can confirm the credentials reach PHP without breaking
+      // payments, then switch WEBHOOK_AUTH_ENFORCE on.
+      $this->log->write('BeGateway webhook: HTTP Basic auth failed — log-only mode, processing continued');
+    } else {
+      $this->log->write('BeGateway webhook: HTTP Basic auth passed');
+    }
+
     $postData =  (string)file_get_contents("php://input");
 
     $post_array = json_decode($postData, true);
@@ -201,7 +240,13 @@ class ControllerExtensionPaymentBeGateway extends Controller {
       } 
     }
 
-    $this->log->write("Webhook received: $postData");
+    // Log only the service fields, never the raw body (it contains cardholder PII).
+    $amount = isset($post_array['transaction']['amount']) ? $post_array['transaction']['amount'] : '';
+    $currency = isset($post_array['transaction']['currency']) ? $post_array['transaction']['currency'] : '';
+    $this->log->write("Webhook received: tracking_id=$order_id status=$status amount=$amount currency=$currency uid=$transaction_id message=$transaction_message");
+    if (self::WEBHOOK_LOG_BODY) {
+      $this->log->write("Webhook body: $postData");
+    }
 
     $this->load->model('checkout/order');
 
@@ -217,6 +262,46 @@ class ControllerExtensionPaymentBeGateway extends Controller {
         $this->model_checkout_order->addOrderHistory($order_id, $this->config->get('payment_begateway_failed_status_id'), "UID: $transaction_id. Fail reason: $transaction_message", true);
       }
     }
+  }
+
+  // Verify HTTP Basic auth of the incoming bePaid webhook. Credentials are read
+  // straight from $_SERVER rather than request->server, because the core runs
+  // values through htmlspecialchars() which could corrupt the secret. Under
+  // FastCGI/alt-php PHP_AUTH_* may be empty, so we also parse the Authorization
+  // header ourselves (including REDIRECT_HTTP_AUTHORIZATION).
+  private function verifyWebhookBasicAuth($shop_id, $secret_key) {
+    if ($shop_id === '' || $secret_key === '') {
+      return false;
+    }
+
+    $user = null;
+    $pass = null;
+
+    if (isset($_SERVER['PHP_AUTH_USER'])) {
+      $user = $_SERVER['PHP_AUTH_USER'];
+      $pass = isset($_SERVER['PHP_AUTH_PW']) ? $_SERVER['PHP_AUTH_PW'] : '';
+    } else {
+      $header = '';
+      foreach (array('HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION') as $key) {
+        if (!empty($_SERVER[$key])) {
+          $header = $_SERVER[$key];
+          break;
+        }
+      }
+
+      if (stripos($header, 'Basic ') === 0) {
+        $decoded = base64_decode(substr($header, 6), true);
+        if ($decoded !== false && strpos($decoded, ':') !== false) {
+          list($user, $pass) = explode(':', $decoded, 2);
+        }
+      }
+    }
+
+    if ($user === null) {
+      return false;
+    }
+
+    return hash_equals($shop_id, (string)$user) && hash_equals($secret_key, (string)$pass);
   }
 
   private function _language($lang_id) {
