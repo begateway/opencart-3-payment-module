@@ -221,6 +221,26 @@ class ControllerExtensionPaymentBeGateway extends Controller {
     $post_array = json_decode($postData, true);
 
     if (!isset($post_array['transaction'])) {
+      // The webhook passed HTTP Basic auth but carries no transaction (or the
+      // body is not a JSON object). Log one PII-free line to understand what
+      // kind of notification it was; the raw body is never logged.
+      $ct = isset($_SERVER['CONTENT_TYPE']) ? $_SERVER['CONTENT_TYPE'] : '';
+      if (is_array($post_array)) {
+        $json_state = 'ok';
+        $keys = implode(',', array_keys($post_array));
+        $enum = array();
+        foreach (array('status', 'type', 'kind', 'state', 'amount', 'currency') as $k) {
+          if (isset($post_array[$k]) && is_scalar($post_array[$k])) {
+            $enum[] = $k . '=' . $post_array[$k];
+          }
+        }
+        $enum = $enum ? ' ' . implode(' ', $enum) : '';
+      } else {
+        $json_state = 'json error: ' . json_last_error_msg();
+        $keys = '';
+        $enum = '';
+      }
+      $this->log->write('BeGateway webhook without transaction: content_type=' . $ct . ' len=' . strlen($postData) . ' json=' . $json_state . ' keys=[' . $keys . ']' . $enum);
       return;
     }
 
