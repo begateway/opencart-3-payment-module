@@ -2,12 +2,13 @@
 class ControllerExtensionPaymentBeGateway extends Controller {
   const API_VERSION = 2;
 
-  // Reject webhooks that fail HTTP Basic auth (recommended for production).
-  // Kept false by default so an integrator can first confirm, via the log, that
-  // the credentials actually reach PHP through their web server (under
-  // FastCGI/alt-php the Authorization header may be stripped) before switching
-  // to fail-closed rejection.
-  const WEBHOOK_AUTH_ENFORCE = false;
+  // Reject webhooks that fail HTTP Basic auth (fail-closed, on by default).
+  // bePaid signs notifications with the same Shop ID / Secret Key the module
+  // uses to create the payment, so a correctly configured shop always passes.
+  // If your web server strips the Authorization header (some FastCGI setups),
+  // the log shows "HTTP Basic auth failed": fix the header pass-through, or set
+  // this to false temporarily to log failures without rejecting.
+  const WEBHOOK_AUTH_ENFORCE = true;
 
   // Write the full webhook body to the log. Off by default: the body carries
   // cardholder PII — holder name, BIN/last4, bank, IP, e-mail, phone and 3-D
