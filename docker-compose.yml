@@ -13,6 +13,7 @@ services:
       - NET_ADMIN
     tty: true
     volumes:
+      - ./upload/system/library/begateway:/var/www/html/system/library/begateway
       - ./upload/admin/controller/extension/payment/begateway.php:/var/www/html/admin/controller/extension/payment/begateway.php
       - ./upload/admin/language/en-gb/extension/payment/begateway.php:/var/www/html/admin/language/en-gb/extension/payment/begateway.php
       - ./upload/admin/language/ru-ru/extension/payment/begateway.php:/var/www/html/admin/language/ru-ru/extension/payment/begateway.php

@@ -11,11 +11,7 @@ jobs:
     steps:
     - uses: actions/checkout@master
     - name: Make release archive
-      uses: thedoctor0/zip-release@0.7.1
-      with:
-        type: 'zip'
-        filename: 'opencart-3-begateway-payment-module.ocmod.zip'
-        exclusions: '*.git* docker* LICENSE* Makefile README* *.zip /*docker/*'
+      run: zip -r opencart-3-begateway-payment-module.ocmod.zip upload install.xml
 
     - name: Upload Release
       uses: ncipollo/release-action@v1.12.0
