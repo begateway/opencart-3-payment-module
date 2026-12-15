@@ -19,6 +19,10 @@
 
 ### Notes
 
+The bundled beGateway SDK requires PHP 7.3 or newer with cURL, JSON and mbstring.
+Upload the entire module, including `upload/system/`; Composer is not required on the shop.
+See [testing and webhook privacy memory](MEMORY.md) for verification and log filtering.
+
 Tested and developed with OpenCart v.3.0.2.0
 
 ### Troubleshooting
@@ -42,8 +46,8 @@ Use the test data to make a test payment:
 
   * card number __4200000000000000__
   * card name __John Doe__
-  * card expiry month __01__ to get a success payment
-  * card expiry month __10__ to get a failed payment
+  * declined test card number __4005550000000019__
+  * card expiry __01/30__ (use a future year)
   * CVC __123__
 
 ### Contributing
@@ -92,8 +96,8 @@ Issue pull requests or send feature requests or open [a new issue]( https://gith
 
   * номер карты __4200000000000000__
   * имя на карте __John Doe__
-  * месяц срока действия карты __01__, чтобы получить успешный платеж
-  * месяц срока действия карты __10__, чтобы получить неуспешный платеж
+  * номер карты для неуспешного платежа __4005550000000019__
+  * срок действия карты __01/30__ (используйте будущий год)
   * CVC __123__
 
 ## Нашли ошибку или у вас есть предложение по улучшению модуля?
