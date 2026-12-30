@@ -36,7 +36,17 @@ class TestLog {
   public function write($line) { file_put_contents(testStateDir() . '/webhook.log', $line . "\n", FILE_APPEND); }
 }
 class TestResponse {
-  public function addHeader($header) { header($header); }
+  private $headers = array();
+  private $body;
+  public function addHeader($header) { $this->headers[] = $header; }
+  public function setOutput($body) { $this->body = $body; }
+  // Same rule as OpenCart 3 system/library/response.php: headers are sent only together with a non-empty body.
+  public function output() {
+    if ($this->body) {
+      foreach ($this->headers as $header) header($header, true);
+      echo $this->body;
+    }
+  }
   public function redirect($url) { header('Location: ' . $url); }
 }
 function testStateDir() {

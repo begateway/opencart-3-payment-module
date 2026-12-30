@@ -117,8 +117,10 @@ class ControllerExtensionPaymentBeGateway extends Controller {
     $payload = $webhook->getResponseArray();
     $this->log->write('BeGateway webhook received: ' . BeGatewayWebhookLog::encode($payload));
 
+    // Every error status needs a body: OpenCart sends headers only with non-empty output, otherwise bePaid gets 200.
     if (!\BeGateway\Settings::$shopId || !\BeGateway\Settings::$shopKey || !$webhook->isAuthorized()) {
       $this->response->addHeader('HTTP/1.1 401 Unauthorized');
+      $this->response->setOutput('Unauthorized');
       return;
     }
     $transaction = isset($payload['transaction']) ? $payload['transaction'] : null;
@@ -127,6 +129,7 @@ class ControllerExtensionPaymentBeGateway extends Controller {
       || !preg_match('/^[1-9][0-9]*$/D', (string)$transaction['tracking_id'])
       || !is_string($transaction['uid']) || !preg_match('/^[a-zA-Z0-9-]{1,128}$/D', $transaction['uid'])) {
       $this->response->addHeader('HTTP/1.1 400 Bad Request');
+      $this->response->setOutput('Bad Request');
       return;
     }
     if (!in_array($transaction['type'] ?? '', array('payment', 'authorization'), true)
@@ -138,6 +141,7 @@ class ControllerExtensionPaymentBeGateway extends Controller {
     $order_info = $this->model_checkout_order->getOrder($order_id);
     if (!$order_info) {
       $this->response->addHeader('HTTP/1.1 404 Not Found');
+      $this->response->setOutput('Not Found');
       return;
     }
     $expected = $this->orderMoney($order_info)->getCents();
@@ -145,6 +149,7 @@ class ControllerExtensionPaymentBeGateway extends Controller {
       || ($transaction['amount'] ?? null) !== $expected
       || ($transaction['test'] ?? null) !== ((int)$this->config->get('payment_begateway_test_mode') === 1)) {
       $this->response->addHeader('HTTP/1.1 400 Bad Request');
+      $this->response->setOutput('Bad Request');
       return;
     }
     $status_id = $this->config->get($webhook->isSuccess()
