@@ -3,7 +3,9 @@
 require __DIR__ . '/harness.php';
 $route = $_GET['route'] ?? '';
 if ($route === 'extension/payment/begateway/callback1') {
-  testController()->callback1();
+  $c = testController();
+  $c->callback1();
+  $c->response->output();
 } elseif ($route === 'extension/payment/begateway/callback') {
   testController()->callback();
 } elseif ($route === 'checkout/success' || $route === 'checkout/checkout') {
